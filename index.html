@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ADMIN PANEL — SCHOOLVERSE SMPK ST. YUSTINUS DE YACOBIS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        space: {
+                            DEFAULT: '#080B16',
+                            secondary: '#0D1322',
+                            card: '#11182A',
+                            elevated: '#162038',
+                        },
+                        neon: {
+                            blue: '#3987FF',
+                            purple: '#925CFF',
+                            cyan: '#24D8E8',
+                        },
+                        txt: {
+                            main: '#F3F5FF',
+                            secondary: '#8995B0',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-space text-txt-main font-sans antialiased min-h-screen flex flex-col overflow-x-hidden">
+
+    <!-- Ambient Glow -->
+    <div class="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        <div class="absolute -top-40 -left-40 w-96 h-96 bg-neon-blue/15 rounded-full blur-[120px]"></div>
+        <div class="absolute bottom-0 right-0 w-96 h-96 bg-neon-purple/15 rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Konfirmasi -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-[90] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-space-card border border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <h3 id="confirm-title" class="font-display text-lg font-bold text-white mb-2">Konfirmasi Tindakan</h3>
+            <p id="confirm-desc" class="text-xs text-txt-secondary mb-6">Apakah Anda yakin ingin melanjutkan?</p>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-white">Batal</button>
+                <button id="confirm-yes-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Root Container -->
+    <div id="admin-app" class="relative z-10 flex-grow flex flex-col"></div>
+
+    <script>
+        // =========================================================================
+        // KUNCI PENYIMPANAN IDENTIK DENGAN schoolverse.html AGAR TERSINKRONISASI
+        // =========================================================================
+        const STORAGE_KEY = 'schoolverse_smpk_yustinus_v1';
+        const CLOUD_CONFIG_KEY = 'schoolverse_jsonbin_config_v1';
+        const ADMIN_SESSION_KEY = 'schoolverse_admin_panel_session_v1';
+        const PUBLIC_SITE_URL = 'https://smpksyudeya.vercel.app';
+
+        const defaultDatabase = {
+            settings: {
+                platformName: 'SCHOOLVERSE',
+                schoolName: 'SMPK ST. YUSTINUS DE YACOBIS',
+                slogan: 'THE FUTURE OF SCHOOL MANAGEMENT',
+                heroDesc: 'Satu platform digital untuk informasi sekolah, kreativitas siswa, kegiatan OSIS, dan masa depan pendidikan.',
+                schoolLogo: '265383.png',
+                foundationLogo: '265385.png',
+                osisLogo: '265384.png',
+                principalName: '',
+                principalTitle: 'Kepala Sekolah',
+                principalPhoto: '',
+                principalMessage: 'Sambutan Kepala Sekolah belum diisi.',
+                history: 'Sejarah lengkap SMPK ST. YUSTINUS DE YACOBIS.',
+                vision: 'Visi resmi SMPK ST. YUSTINUS DE YACOBIS.',
+                mission: 'Misi resmi SMPK ST. YUSTINUS DE YACOBIS.',
+                address: '',
+                phone: '',
+                email: '',
+                stats: { students: 0, teachers: 0, classes: 0, achievements: 0 }
+            },
+            users: [
+                { id: 'u-superadmin', username: 'superadmin', passwordHash: 'AdminYustinus2026!', fullName: 'Super Admin SCHOOLVERSE', role: 'SUPER_ADMIN', detail: 'Administrator Utama Sistem' },
+                { id: 'u-adminsekolah', username: 'adminsekolah', passwordHash: 'Sekolah2026!', fullName: 'Admin Tata Usaha & Kurikulum', role: 'ADMIN_SEKOLAH', detail: 'Pengelola Profil, Berita & Akademik' },
+                { id: 'u-adminosis', username: 'adminosis', passwordHash: 'OsisYustinus2026!', fullName: 'Pengurus Inti OSIS', role: 'ADMIN_OSIS', detail: 'Pengelola Program Kerja & Aspirasi OSIS' },
+                { id: 'u-guru1', username: 'guru01', passwordHash: 'Guru2026!', fullName: 'Tim Pendidik SMPK St. Yustinus', role: 'GURU', detail: 'Wali Kelas & Pengampu Mata Pelajaran' },
+                { id: 'u-portalsiswa1', username: 'portalsiswa1', passwordHash: 'Siswa2026!', fullName: 'Siswa Terdaftar (portalsiswa1)', role: 'SISWA', detail: 'Portal Siswa Cepat' }
+            ],
+            news: [],
+            announcements: [],
+            events: [],
+            schedules: [],
+            assignments: [],
+            osis: {
+                period: '2026/2027',
+                vision: 'Visi OSIS SMPK ST. YUSTINUS DE YACOBIS.',
+                mission: 'Misi OSIS SMPK ST. YUSTINUS DE YACOBIS.',
+                members: [],
+                programs: []
+            },
+            gallery: [],
+            achievements: [],
+            feedbacks: [],
+            auditLogs: []
+        };
+
+        let db = JSON.parse(JSON.stringify(defaultDatabase));
+        let cloudConfig = { binId: '6b1c74c475de94618d545879', masterKey: '$2a$10$qETNVkzeaywtWOqfGmC5Ju/ifEvFCUN2NV.bUKPwI5YlPeSBjM.IS', autoSync: true };
+        let session = null;
+        let activeTab = 'overview';
+        let mobileSidebarOpen = false;
+        let searchFilter = '';
+        let pendingOsisMemberPhoto = '';
+
+        // =========================================================================
+        // DATA & CLOUD SYNC ENGINE
+        // =========================================================================
+        function initStorage() {
+            try {
+                const rawDb = localStorage.getItem(STORAGE_KEY);
+                if (rawDb) db = { ...defaultDatabase, ...JSON.parse(rawDb) };
+                const rawCloud = localStorage.getItem(CLOUD_CONFIG_KEY);
+                if (rawCloud) cloudConfig = { ...cloudConfig, ...JSON.parse(rawCloud) };
+                if (!cloudConfig.binId) cloudConfig.binId = '6b1c74c475de94618d545879';
+                if (!cloudConfig.masterKey) cloudConfig.masterKey = '$2a$10$qETNVkzeaywtWOqfGmC5Ju/ifEvFCUN2NV.bUKPwI5YlPeSBjM.IS';
+                localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig));
+                const rawSess = sessionStorage.getItem(ADMIN_SESSION_KEY);
+                if (rawSess) session = JSON.parse(rawSess);
+            } catch (e) {
+                console.error('Error loading local state:', e);
+            }
+        }
+
+        async function commitChanges(actionLog = '') {
+            if (actionLog && session) {
+                db.auditLogs.unshift({
+                    id: 'log-' + Date.now(),
+                    time: new Date().toLocaleString('id-ID'),
+                    actor: `${session.fullName} [${session.role}]`,
+                    action: actionLog
+                });
+                if (db.auditLogs.length > 60) db.auditLogs.pop();
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+
+            if (cloudConfig.binId && cloudConfig.masterKey && cloudConfig.autoSync) {
+                await pushCloud(false);
+            }
+        }
+
+        async function pushCloud(notify = true) {
+            if (!cloudConfig.binId || !cloudConfig.masterKey) {
+                if (notify) toast('Isi Bin ID & Master Key JSONBin terlebih dahulu.', 'error');
+                return;
+            }
+            try {
+                const res = await fetch(`https://api.jsonbin.io/v3/b/${cloudConfig.binId.trim()}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': cloudConfig.masterKey.trim()
+                    },
+                    body: JSON.stringify(db)
+                });
+                if (!res.ok) throw new Error('Gagal mengirim data ke JSONBin');
+                if (notify) toast('Berhasil sinkronisasi ke Cloud! Semua HP & website utama terupdate.', 'success');
+                render();
+            } catch (err) {
+                if (notify) toast(err.message, 'error');
+            }
+        }
+
+        async function pullCloud(notify = true) {
+            if (!cloudConfig.binId || !cloudConfig.masterKey) {
+                if (notify) toast('Konfigurasi JSONBin belum diisi.', 'error');
+                return;
+            }
+            try {
+                const res = await fetch(`https://api.jsonbin.io/v3/b/${cloudConfig.binId.trim()}/latest`, {
+                    method: 'GET',
+                    headers: { 'X-Master-Key': cloudConfig.masterKey.trim() }
+                });
+                if (!res.ok) throw new Error('Gagal menarik data dari JSONBin');
+                const json = await res.json();
+                if (json && json.record) {
+                    db = { ...defaultDatabase, ...json.record };
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+                    if (notify) toast('Data terbaru berhasil ditarik dari Cloud!', 'success');
+                    render();
+                }
+            } catch (err) {
+                if (notify) toast(err.message, 'error');
+            }
+        }
+
+        // =========================================================================
+        // UI HELPERS
+        // =========================================================================
+        function toast(msg, type = 'info') {
+            const box = document.getElementById('toast-container');
+            const styles = {
+                success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-200',
+                error: 'bg-rose-950/95 border-rose-500/50 text-rose-200',
+                info: 'bg-space-elevated/95 border-neon-blue/50 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto p-4 rounded-2xl border backdrop-blur-xl shadow-2xl text-xs font-semibold flex items-center gap-3 ${styles[type] || styles.info}`;
+            el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle' : type === 'error' ? 'alert-triangle' : 'info'}" class="w-4 h-4 shrink-0"></i><span>${esc(msg)}</span>`;
+            box.appendChild(el);
+            lucide.createIcons();
+            setTimeout(() => el.remove(), 4000);
+        }
+
+        function askConfirm(title, desc, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-desc').textContent = desc;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            const btn = document.getElementById('confirm-yes-btn');
+            btn.onclick = () => {
+                closeConfirmModal();
+                onConfirm();
+            };
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function esc(str) {
+            if (!str) return '';
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+
+        function canAccess(roles) {
+            if (!session) return false;
+            if (session.role === 'SUPER_ADMIN') return true;
+            return roles.includes(session.role);
+        }
+
+        // =========================================================================
+        // AUTH GATE (HANYA ROLE ADMIN / PENGELOLA)
+        // =========================================================================
+        function renderLoginGate() {
+            return `
+            <div class="min-h-screen flex items-center justify-center p-4">
+                <div class="bg-space-card/95 backdrop-blur-xl border border-white/10 rounded-3xl max-w-md w-full p-8 shadow-2xl">
+                    <div class="flex items-center justify-center gap-3 mb-6">
+                        <img src="${esc(db.settings.schoolLogo)}" onerror="this.src='https://placehold.co/80x80/11182A/3987FF?text=LOGO'" class="w-14 h-14 object-contain rounded-2xl bg-white/5 p-1.5 border border-white/10">
+                        <div>
+                            <span class="font-display font-extrabold text-xl bg-gradient-to-r from-neon-blue via-neon-purple to-neon-cyan bg-clip-text text-transparent block">SCHOOLVERSE</span>
+                            <span class="text-[11px] font-bold text-neon-cyan uppercase tracking-wider">Command Center Admin</span>
+                        </div>
+                    </div>
+
+                    <div class="text-center mb-6">
+                        <h1 class="font-display text-xl font-bold text-white">Login Administrator</h1>
+                        <p class="text-xs text-txt-secondary mt-1">${esc(db.settings.schoolName)}</p>
+                    </div>
+
+                    <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-txt-secondary mb-1.5">Username Admin</label>
+                            <input type="text" id="adm-user" required placeholder="superadmin / adminsekolah / adminosis" class="w-full px-4 py-3 rounded-xl bg-space-secondary border border-white/10 text-white text-sm focus:border-neon-blue focus:outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-txt-secondary mb-1.5">Password</label>
+                            <input type="password" id="adm-pass" required placeholder="••••••••" class="w-full px-4 py-3 rounded-xl bg-space-secondary border border-white/10 text-white text-sm focus:border-neon-blue focus:outline-none">
+                        </div>
+                        <button type="submit" class="w-full py-3.5 rounded-xl bg-gradient-to-r from-neon-blue to-neon-purple hover:opacity-95 text-white font-bold text-sm shadow-lg transition-all flex items-center justify-center gap-2">
+                            <i data-lucide="shield-check" class="w-4 h-4"></i> Masuk Admin Panel
+                        </button>
+                    </form>
+
+                    <!-- Quick Fill Akun Admin -->
+                    <div class="mt-6 pt-5 border-t border-white/10 space-y-2">
+                        <span class="block text-[11px] font-bold text-txt-secondary uppercase">Akses Cepat Akun Pengelola:</span>
+                        <div class="grid grid-cols-3 gap-2 text-[11px]">
+                            <button type="button" onclick="quickFill('superadmin','AdminYustinus2026!')" class="p-2 rounded-xl bg-space-secondary hover:bg-white/5 border border-white/5 text-center">
+                                <strong class="text-neon-blue block">Super Admin</strong>
+                            </button>
+                            <button type="button" onclick="quickFill('adminsekolah','Sekolah2026!')" class="p-2 rounded-xl bg-space-secondary hover:bg-white/5 border border-white/5 text-center">
+                                <strong class="text-neon-purple block">Admin Sekolah</strong>
+                            </button>
+                            <button type="button" onclick="quickFill('adminosis','OsisYustinus2026!')" class="p-2 rounded-xl bg-space-secondary hover:bg-white/5 border border-white/5 text-center">
+                                <strong class="text-neon-cyan block">Admin OSIS</strong>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 text-center">
+                        <a href="https://smpksyudeya.vercel.app" target="_blank" rel="noopener noreferrer" class="text-xs text-txt-secondary hover:text-neon-cyan inline-flex items-center gap-1.5">
+                            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali ke Website Utama
+                        </a>
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function quickFill(u, p) {
+            document.getElementById('adm-user').value = u;
+            document.getElementById('adm-pass').value = p;
+        }
+
+        async function handleAdminLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('adm-user').value.trim();
+            const p = document.getElementById('adm-pass').value;
+            const found = db.users.find(x => x.username === u && x.passwordHash === p);
+            if (!found) {
+                toast('Username atau password tidak valid!', 'error');
+                return;
+            }
+            if (!['SUPER_ADMIN', 'ADMIN_SEKOLAH', 'ADMIN_OSIS', 'GURU'].includes(found.role)) {
+                toast('Role Anda tidak memiliki izin masuk ke Admin Panel.', 'error');
+                return;
+            }
+            session = { id: found.id, username: found.username, fullName: found.fullName, role: found.role };
+            sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+            await commitChanges('ADMIN_PANEL_LOGIN');
+            toast(`Selamat datang di Admin Panel, ${found.fullName}`, 'success');
+            render();
+        }
+
+        function handleLogout() {
+            session = null;
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            toast('Sesi Admin telah diakhiri.', 'info');
+            render();
+        }
+
+        // =========================================================================
+        // MAIN ADMIN SHELL (SIDEBAR + TOPBAR + WORKSPACE)
+        // =========================================================================
+        function renderAdminShell() {
+            const navItems = [
+                { id: 'overview', label: 'Overview & Analytics', icon: 'layout-dashboard', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH', 'ADMIN_OSIS', 'GURU'] },
+                { id: 'cloud_settings', label: 'Cloud Sync & Profil Sekolah', icon: 'cloud-cog', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH'] },
+                { id: 'news_cms', label: 'Berita & Pengumuman', icon: 'newspaper', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH'] },
+                { id: 'academic_cms', label: 'Akademik, Jadwal & Tugas', icon: 'book-open', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH', 'GURU'] },
+                { id: 'osis_cms', label: 'Organisasi & Proker OSIS', icon: 'users', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH', 'ADMIN_OSIS'] },
+                { id: 'media_cms', label: 'Kalender, Galeri & Prestasi', icon: 'award', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH', 'ADMIN_OSIS'] },
+                { id: 'feedback_inbox', label: 'Kotak Aspirasi Siswa', icon: 'inbox', roles: ['SUPER_ADMIN', 'ADMIN_SEKOLAH', 'ADMIN_OSIS'] },
+                { id: 'users_rbac', label: 'Akun Multi-Role & Audit Log', icon: 'shield-alert', roles: ['SUPER_ADMIN'] }
+            ].filter(item => canAccess(item.roles));
+
+            if (!navItems.some(i => i.id === activeTab)) activeTab = navItems[0].id;
+
+            const isCloudConnected = Boolean(cloudConfig.binId && cloudConfig.masterKey);
+
+            return `
+            <div class="flex min-h-screen">
+                <!-- Mobile Backdrop -->
+                ${mobileSidebarOpen ? `<div onclick="toggleSidebar()" class="fixed inset-0 bg-black/60 z-40 lg:hidden"></div>` : ''}
+
+                <!-- SIDEBAR FUTURISTIK -->
+                <aside class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-space-secondary border-r border-white/10 flex flex-col transition-transform duration-300 ${mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}">
+                    <div class="p-6 border-b border-white/10 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <img src="${esc(db.settings.schoolLogo)}" onerror="this.src='https://placehold.co/80x80/11182A/3987FF?text=LOGO'" class="w-10 h-10 object-contain rounded-xl bg-white/5 p-1 border border-white/10">
+                            <div>
+                                <span class="font-display font-extrabold text-base bg-gradient-to-r from-neon-blue to-neon-cyan bg-clip-text text-transparent block">SCHOOLVERSE</span>
+                                <span class="text-[10px] font-bold text-txt-secondary uppercase tracking-wider">Admin Control Panel</span>
+                            </div>
+                        </div>
+                        <button onclick="toggleSidebar()" class="lg:hidden p-1.5 rounded-lg bg-white/5 text-txt-secondary">
+                            <i data-lucide="x" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <div class="p-4 flex-grow overflow-y-auto space-y-1">
+                        ${navItems.map(item => `
+                            <button onclick="setTab('${item.id}')" class="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-xs font-semibold transition-all ${activeTab === item.id ? 'bg-gradient-to-r from-neon-blue to-neon-purple text-white shadow-lg shadow-neon-blue/20' : 'text-txt-secondary hover:bg-white/5 hover:text-white'}">
+                                <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+                                <span>${item.label}</span>
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <div class="p-4 border-t border-white/10 space-y-2">
+                        <button type="button" onclick="openPublicSite()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-neon-cyan transition-all">
+                            <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Buka Website Publik
+                        </button>
+                        <button onclick="handleLogout()" class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-xs font-bold text-rose-300 transition-all">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar Admin
+                        </button>
+                    </div>
+                </aside>
+
+                <!-- MAIN WORKSPACE -->
+                <div class="flex-1 flex flex-col min-w-0">
+                    <!-- Top Header -->
+                    <header class="sticky top-0 z-30 bg-space/85 backdrop-blur-xl border-b border-white/10 px-4 sm:px-8 h-20 flex items-center justify-between gap-4">
+                        <div class="flex items-center gap-3">
+                            <button onclick="toggleSidebar()" class="lg:hidden p-2.5 rounded-xl bg-space-card border border-white/10 text-white">
+                                <i data-lucide="menu" class="w-5 h-5"></i>
+                            </button>
+                            <div>
+                                <h1 class="font-display text-sm sm:text-lg font-extrabold text-white truncate">${esc(db.settings.schoolName)}</h1>
+                                <p class="text-[11px] text-txt-secondary">Login sebagai <strong class="text-neon-cyan">${esc(session.fullName)}</strong> (${esc(session.role)})</p>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 sm:gap-3">
+                            <button onclick="pullCloud(true)" title="Tarik Data dari Cloud" class="px-3 py-2 rounded-xl bg-space-card hover:bg-white/5 border border-white/10 text-xs font-semibold text-txt-main flex items-center gap-1.5">
+                                <i data-lucide="cloud-download" class="w-4 h-4 text-neon-cyan"></i>
+                                <span class="hidden sm:inline">Tarik Cloud</span>
+                            </button>
+                            <button onclick="pushCloud(true)" title="Kirim Data ke Cloud" class="px-3 py-2 rounded-xl ${isCloudConnected ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300' : 'bg-amber-500/15 border-amber-500/40 text-amber-300'} border text-xs font-bold flex items-center gap-1.5">
+                                <i data-lucide="cloud-upload" class="w-4 h-4"></i>
+                                <span class="hidden sm:inline">${isCloudConnected ? 'Cloud Aktif' : 'Atur Cloud'}</span>
+                            </button>
+                        </div>
+                    </header>
+
+                    <!-- Workspace Content -->
+                    <main class="p-4 sm:p-8 space-y-6 flex-grow">
+                        ${renderTabView()}
+                    </main>
+                </div>
+            </div>`;
+        }
+
+        function toggleSidebar() {
+            mobileSidebarOpen = !mobileSidebarOpen;
+            render();
+        }
+
+        function setTab(tabId) {
+            activeTab = tabId;
+            mobileSidebarOpen = false;
+            searchFilter = '';
+            render();
+        }
+
+        function handleLogout() {
+            session = null;
+            sessionStorage.removeItem(ADMIN_SESSION_KEY);
+            toast('Sesi Admin telah diakhiri.', 'info');
+            render();
+        }
+
+        function openPublicSite() {
+            try {
+                const targetUrl = PUBLIC_SITE_URL || 'https://smpksyudeya.vercel.app';
+                const win = window.open(targetUrl, '_blank', 'noopener,noreferrer');
+                if (!win) {
+                    window.location.assign(targetUrl);
+                }
+            } catch (err) {
+                window.location.href = 'https://smpksyudeya.vercel.app';
+            }
+        }
+
+        // =========================================================================
+        // MODUL-MODUL ADMIN PANEL
+        // =========================================================================
+        function renderTabView() {
+            switch (activeTab) {
+                case 'overview': return viewOverview();
+                case 'cloud_settings': return viewCloudAndSettings();
+                case 'news_cms': return viewNewsCms();
+                case 'academic_cms': return viewAcademicCms();
+                case 'osis_cms': return viewOsisCms();
+                case 'media_cms': return viewMediaCms();
+                case 'feedback_inbox': return viewFeedbackInbox();
+                case 'users_rbac': return viewUsersRbac();
+                default: return viewOverview();
+            }
+        }
+
+        // 1. OVERVIEW & STATISTIK
+        function viewOverview() {
+            const s = db.settings;
+            return `
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-space-card border border-white/10 rounded-3xl p-5">
+                    <span class="text-xs text-txt-secondary">Berita Terbit</span>
+                    <p class="font-display text-3xl font-extrabold text-white mt-1">${db.news.length}</p>
+                </div>
+                <div class="bg-space-card border border-white/10 rounded-3xl p-5">
+                    <span class="text-xs text-txt-secondary">Pengumuman Aktif</span>
+                    <p class="font-display text-3xl font-extrabold text-neon-blue mt-1">${db.announcements.length}</p>
+                </div>
+                <div class="bg-space-card border border-white/10 rounded-3xl p-5">
+                    <span class="text-xs text-txt-secondary">Program Kerja OSIS</span>
+                    <p class="font-display text-3xl font-extrabold text-neon-purple mt-1">${db.osis.programs.length}</p>
+                </div>
+                <div class="bg-space-card border border-white/10 rounded-3xl p-5">
+                    <span class="text-xs text-txt-secondary">Aspirasi Siswa</span>
+                    <p class="font-display text-3xl font-extrabold text-neon-cyan mt-1">${db.feedbacks.length}</p>
+                </div>
+            </div>
+
+            <!-- Bar Visualisasi Data -->
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8">
+                <h2 class="font-display text-lg font-bold text-white mb-4">Ringkasan Data Resmi Sekolah</h2>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
+                    <div class="space-y-3">
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/5 flex justify-between">
+                            <span class="text-txt-secondary">Kepala Sekolah</span>
+                            <strong class="text-white">${esc(s.principalName) || 'Belum diatur'}</strong>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/5 flex justify-between">
+                            <span class="text-txt-secondary">Total Siswa / Guru</span>
+                            <strong class="text-neon-cyan">${s.stats?.students || 0} Siswa • ${s.stats?.teachers || 0} Guru</strong>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/5 flex justify-between">
+                            <span class="text-txt-secondary">Jumlah Kelas / Prestasi</span>
+                            <strong class="text-neon-purple">${s.stats?.classes || 0} Kelas • ${db.achievements.length} Prestasi</strong>
+                        </div>
+                    </div>
+
+                    <div class="p-5 rounded-2xl bg-space-secondary border border-white/5 flex flex-col justify-between">
+                        <div>
+                            <span class="text-xs font-bold text-neon-blue uppercase">Status Database Multi-Perangkat</span>
+                            <p class="text-xs text-txt-secondary mt-2 leading-relaxed">
+                                ${cloudConfig.binId
+                                    ? `Terhubung ke JSONBin ID <strong>${esc(cloudConfig.binId)}</strong>. Setiap perubahan otomatis tersinkron ke seluruh HP siswa dan guru.`
+                                    : 'Saat ini data tersimpan secara lokal di browser. Hubungkan JSONBin.io di menu <strong>Cloud Sync & Profil Sekolah</strong> agar sinkron ke semua HP.'}
+                            </p>
+                        </div>
+                        <button onclick="setTab('cloud_settings')" class="mt-4 px-4 py-2.5 rounded-xl bg-neon-blue text-white font-bold self-start">Kelola Pengaturan & Cloud</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Log Aktivitas Terbaru -->
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8">
+                <h3 class="font-display text-base font-bold text-white mb-4">Aktivitas Sistem Terbaru</h3>
+                ${db.auditLogs.length === 0 ? '<p class="text-xs text-txt-secondary">Belum ada aktivitas tercatat.</p>' : `
+                <div class="space-y-2 text-xs">
+                    ${db.auditLogs.slice(0, 6).map(l => `
+                        <div class="p-3 rounded-xl bg-space-secondary flex flex-wrap justify-between gap-2">
+                            <span><strong class="text-neon-cyan">${esc(l.action)}</strong> — ${esc(l.actor)}</span>
+                            <span class="text-txt-secondary">${esc(l.time)}</span>
+                        </div>
+                    `).join('')}
+                </div>`}
+            </div>`;
+        }
+
+        // 2. CLOUD SYNC & PROFIL SEKOLAH
+        function viewCloudAndSettings() {
+            const s = db.settings;
+            return `
+            <div class="bg-space-card border border-neon-cyan/30 rounded-3xl p-6 sm:p-8">
+                <h2 class="font-display text-xl font-bold text-white mb-2 flex items-center gap-2"><i data-lucide="cloud" class="w-5 h-5 text-neon-cyan"></i> Sinkronisasi Cloud JSONBin.io (Semua HP)</h2>
+                <p class="text-xs text-txt-secondary mb-5">Masukkan Bin ID & Master Key dari JSONBin.io agar perubahan di Admin Panel ini langsung muncul di <code>schoolverse.html</code> pada semua HP.</p>
+                <form onsubmit="saveCloudCfg(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                    <div>
+                        <label class="block text-txt-secondary mb-1">JSONBin Bin ID</label>
+                        <input type="text" id="in-bin" value="${esc(cloudConfig.binId)}" placeholder="67a1b2c3..." class="w-full px-4 py-3 rounded-xl bg-space-secondary border border-white/10 text-white">
+                    </div>
+                    <div>
+                        <label class="block text-txt-secondary mb-1">X-Master-Key</label>
+                        <input type="password" id="in-key" value="${esc(cloudConfig.masterKey)}" placeholder="$2a$10$..." class="w-full px-4 py-3 rounded-xl bg-space-secondary border border-white/10 text-white">
+                    </div>
+                    <div class="sm:col-span-2 flex flex-wrap gap-3">
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-neon-cyan text-space font-bold">Simpan & Push ke Cloud</button>
+                        <button type="button" onclick="pullCloud(true)" class="px-5 py-2.5 rounded-xl bg-white/10 text-white font-semibold">Tarik Data dari Cloud</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8">
+                <h2 class="font-display text-xl font-bold text-white mb-6">Identitas, Logo & Statistik Resmi Sekolah</h2>
+                <form onsubmit="saveSettings(event)" class="space-y-4 text-xs">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/10">
+                            <span class="font-bold text-white block mb-2">Logo Sekolah</span>
+                            <img src="${esc(s.schoolLogo)}" onerror="this.src='https://placehold.co/80x80/11182A/3987FF?text=LOGO'" class="w-12 h-12 object-contain mb-2">
+                            <input type="file" accept="image/*" onchange="uploadAsset(event,'schoolLogo')" class="w-full text-[11px] text-txt-secondary">
+                        </div>
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/10">
+                            <span class="font-bold text-white block mb-2">Logo Yayasan</span>
+                            <img src="${esc(s.foundationLogo)}" onerror="this.src='https://placehold.co/80x80/11182A/925CFF?text=YJG'" class="w-12 h-12 object-contain mb-2">
+                            <input type="file" accept="image/*" onchange="uploadAsset(event,'foundationLogo')" class="w-full text-[11px] text-txt-secondary">
+                        </div>
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/10">
+                            <span class="font-bold text-white block mb-2">Logo OSIS</span>
+                            <img src="${esc(s.osisLogo)}" onerror="this.src='https://placehold.co/80x80/11182A/24D8E8?text=OSIS'" class="w-12 h-12 object-contain mb-2">
+                            <input type="file" accept="image/*" onchange="uploadAsset(event,'osisLogo')" class="w-full text-[11px] text-txt-secondary">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Nama Kepala Sekolah</label>
+                            <input type="text" id="st-kepsek" value="${esc(s.principalName)}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Foto Kepala Sekolah (Upload)</label>
+                            <input type="file" accept="image/*" onchange="uploadAsset(event,'principalPhoto')" class="w-full px-3 py-2 rounded-xl bg-space-secondary border border-white/10 text-txt-secondary">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Alamat Resmi Sekolah</label>
+                            <input type="text" id="st-addr" value="${esc(s.address)}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Telepon Resmi</label>
+                            <input type="text" id="st-phone" value="${esc(s.phone)}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Email Resmi</label>
+                            <input type="email" id="st-email" value="${esc(s.email)}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Slogan Platform</label>
+                            <input type="text" id="st-slogan" value="${esc(s.slogan)}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Jumlah Siswa</label>
+                            <input type="number" id="st-s" value="${s.stats?.students || 0}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Jumlah Guru</label>
+                            <input type="number" id="st-t" value="${s.stats?.teachers || 0}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Jumlah Kelas</label>
+                            <input type="number" id="st-c" value="${s.stats?.classes || 0}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Jumlah Prestasi</label>
+                            <input type="number" id="st-a" value="${s.stats?.achievements || 0}" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-txt-secondary mb-1">Sambutan Kepala Sekolah</label>
+                        <textarea id="st-msg" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">${esc(s.principalMessage)}</textarea>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Visi Sekolah</label>
+                            <textarea id="st-vis" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">${esc(s.vision)}</textarea>
+                        </div>
+                        <div>
+                            <label class="block text-txt-secondary mb-1">Misi Sekolah</label>
+                            <textarea id="st-mis" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">${esc(s.mission)}</textarea>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-txt-secondary mb-1">Sejarah Sekolah</label>
+                        <textarea id="st-his" rows="3" class="w-full px-4 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">${esc(s.history)}</textarea>
+                    </div>
+
+                    <button type="submit" class="px-6 py-3 rounded-xl bg-gradient-to-r from-neon-blue to-neon-purple text-white font-bold">Simpan Perubahan Sekolah</button>
+                </form>
+            </div>`;
+        }
+
+        async function saveCloudCfg(e) {
+            e.preventDefault();
+            cloudConfig.binId = document.getElementById('in-bin').value.trim();
+            cloudConfig.masterKey = document.getElementById('in-key').value.trim();
+            localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cloudConfig));
+            await pushCloud(true);
+        }
+
+        function uploadAsset(e, field) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                db.settings[field] = ev.target.result;
+                await commitChanges('UPLOAD_' + field.toUpperCase());
+                toast('Gambar berhasil diperbarui!', 'success');
+                render();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function saveSettings(e) {
+            e.preventDefault();
+            db.settings.principalName = document.getElementById('st-kepsek').value.trim();
+            db.settings.address = document.getElementById('st-addr').value.trim();
+            db.settings.phone = document.getElementById('st-phone').value.trim();
+            db.settings.email = document.getElementById('st-email').value.trim();
+            db.settings.slogan = document.getElementById('st-slogan').value.trim();
+            db.settings.principalMessage = document.getElementById('st-msg').value.trim();
+            db.settings.vision = document.getElementById('st-vis').value.trim();
+            db.settings.mission = document.getElementById('st-mis').value.trim();
+            db.settings.history = document.getElementById('st-his').value.trim();
+            db.settings.stats = {
+                students: parseInt(document.getElementById('st-s').value) || 0,
+                teachers: parseInt(document.getElementById('st-t').value) || 0,
+                classes: parseInt(document.getElementById('st-c').value) || 0,
+                achievements: parseInt(document.getElementById('st-a').value) || 0,
+            };
+            await commitChanges('UPDATE_SCHOOL_PROFILE');
+            toast('Data resmi sekolah berhasil disimpan!', 'success');
+            render();
+        }
+
+        // 3. BERITA & PENGUMUMAN CMS
+        function viewNewsCms() {
+            const filteredNews = db.news.filter(n => n.title.toLowerCase().includes(searchFilter.toLowerCase()));
+            return `
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
+                <h2 class="font-display text-xl font-bold text-white">Manajemen Berita Sekolah</h2>
+                <form onsubmit="createNews(event)" class="space-y-3 text-xs bg-space-secondary p-5 rounded-2xl border border-white/5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input type="text" id="n-title" required placeholder="Judul Berita" class="sm:col-span-2 px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                        <select id="n-cat" class="px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                            <option value="INFORMASI SEKOLAH">Informasi Sekolah</option>
+                            <option value="KEGIATAN SEKOLAH">Kegiatan Sekolah</option>
+                            <option value="KEGIATAN OSIS">Kegiatan OSIS</option>
+                            <option value="PRESTASI">Prestasi</option>
+                            <option value="AKADEMIK">Akademik</option>
+                        </select>
+                    </div>
+                    <input type="url" id="n-img" placeholder="URL Gambar Thumbnail (Opsional)" class="w-full px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="n-sum" required placeholder="Ringkasan singkat berita" class="w-full px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <textarea id="n-body" rows="4" required placeholder="Isi lengkap berita..." class="w-full px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white"></textarea>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-neon-blue text-white font-bold">Publikasikan Berita</button>
+                </form>
+
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="font-bold text-sm text-white">Daftar Berita (${filteredNews.length})</h3>
+                    <input type="text" value="${esc(searchFilter)}" oninput="searchFilter=this.value; render()" placeholder="Cari judul berita..." class="px-3.5 py-2 rounded-xl bg-space-secondary border border-white/10 text-xs text-white">
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    ${filteredNews.length === 0 ? '<p class="text-txt-secondary">Tidak ada berita ditemukan.</p>' : filteredNews.map(n => `
+                        <div class="p-4 rounded-2xl bg-space-secondary flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <span class="px-2 py-0.5 rounded bg-neon-blue/20 text-neon-blue font-bold text-[10px] mr-2">${esc(n.category)}</span>
+                                <strong class="text-white">${esc(n.title)}</strong>
+                                <span class="text-txt-secondary block mt-0.5">${esc(n.date)} • Oleh ${esc(n.author)}</span>
+                            </div>
+                            <button onclick="askConfirm('Hapus Berita','Yakin menghapus berita ini?',()=>removeRecord('news','${n.id}'))" class="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 font-semibold">Hapus</button>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-5">
+                <h2 class="font-display text-xl font-bold text-white">Manajemen Pengumuman</h2>
+                <form onsubmit="createAnn(event)" class="space-y-3 text-xs bg-space-secondary p-5 rounded-2xl border border-white/5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input type="text" id="a-title" required placeholder="Judul Pengumuman" class="sm:col-span-2 px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                        <select id="a-prio" class="px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                            <option value="NORMAL">Normal</option>
+                            <option value="HIGH">Tinggi</option>
+                            <option value="URGENT">Mendesak (Urgent)</option>
+                        </select>
+                    </div>
+                    <textarea id="a-body" rows="3" required placeholder="Isi pengumuman resmi..." class="w-full px-4 py-2.5 rounded-xl bg-space border border-white/10 text-white"></textarea>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-neon-purple text-white font-bold">Terbitkan Pengumuman</button>
+                </form>
+
+                <div class="space-y-2 text-xs">
+                    ${db.announcements.map(a => `
+                        <div class="p-3.5 rounded-2xl bg-space-secondary flex items-center justify-between gap-2">
+                            <span><strong class="text-white">${esc(a.title)}</strong> <span class="text-neon-cyan">[${esc(a.priority)}]</span></span>
+                            <button onclick="removeRecord('announcements','${a.id}')" class="px-3 py-1 rounded-lg bg-rose-500/20 text-rose-300">Hapus</button>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+
+        async function createNews(e) {
+            e.preventDefault();
+            db.news.unshift({
+                id: 'news-' + Date.now(),
+                title: document.getElementById('n-title').value.trim(),
+                category: document.getElementById('n-cat').value,
+                thumbnail: document.getElementById('n-img').value.trim(),
+                summary: document.getElementById('n-sum').value.trim(),
+                content: document.getElementById('n-body').value.trim(),
+                status: 'PUBLISHED',
+                date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }),
+                author: session.fullName
+            });
+            await commitChanges('CREATE_NEWS');
+            toast('Berita diterbitkan!', 'success');
+            render();
+        }
+
+        async function createAnn(e) {
+            e.preventDefault();
+            db.announcements.unshift({
+                id: 'ann-' + Date.now(),
+                title: document.getElementById('a-title').value.trim(),
+                priority: document.getElementById('a-prio').value,
+                content: document.getElementById('a-body').value.trim(),
+                target: 'Semua Warga Sekolah',
+                date: new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })
+            });
+            await commitChanges('CREATE_ANNOUNCEMENT');
+            toast('Pengumuman diterbitkan!', 'success');
+            render();
+        }
+
+        // 4. AKADEMIK & JADWAL
+        function viewAcademicCms() {
+            return `
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
+                <h2 class="font-display text-xl font-bold text-white">Manajemen Jadwal Pelajaran & Tugas</h2>
+                <form onsubmit="createSchedule(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs bg-space-secondary p-4 rounded-2xl">
+                    <input type="text" id="sc-d" required placeholder="Hari (Senin)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="sc-t" required placeholder="07:30 - 08:50" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="sc-c" required placeholder="Kelas (VIII-A)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="sc-s" required placeholder="Mata Pelajaran" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-neon-blue text-white font-bold">+ Tambah Jadwal</button>
+                </form>
+
+                <div class="space-y-2 text-xs">
+                    ${db.schedules.map(sc => `
+                        <div class="p-3.5 rounded-2xl bg-space-secondary flex items-center justify-between">
+                            <span><strong class="text-neon-cyan">${esc(sc.day)}</strong> (${esc(sc.time)}) • <strong>${esc(sc.className)}</strong>: ${esc(sc.subject)} — ${esc(sc.teacher)}</span>
+                            <button onclick="removeRecord('schedules','${sc.id}')" class="text-rose-400 font-semibold">Hapus</button>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+
+        async function createSchedule(e) {
+            e.preventDefault();
+            db.schedules.push({
+                id: 'sc-' + Date.now(),
+                day: document.getElementById('sc-d').value.trim(),
+                time: document.getElementById('sc-t').value.trim(),
+                className: document.getElementById('sc-c').value.trim(),
+                subject: document.getElementById('sc-s').value.trim(),
+                teacher: session.fullName
+            });
+            await commitChanges('CREATE_SCHEDULE');
+            toast('Jadwal pelajaran ditambahkan!', 'success');
+            render();
+        }
+
+        // 5. MANAJEMEN OSIS
+        function viewOsisCms() {
+            const canApprove = canAccess(['SUPER_ADMIN', 'ADMIN_SEKOLAH']);
+            return `
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
+                <h2 class="font-display text-xl font-bold text-white">Manajemen Anggota & Program Kerja OSIS</h2>
+
+                <form onsubmit="addMemberOsis(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs bg-space-secondary p-4 rounded-2xl border border-white/5">
+                    <input type="text" id="om-nisn" required placeholder="NISN (Contoh: 0123456789)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="om-n" required placeholder="Nama Lengkap Anggota" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="om-p" required placeholder="Jabatan (Ketua / Sekretaris / Sekbid)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="om-c" required placeholder="Kelas (Contoh: VIII-A)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="om-wk" required placeholder="Wali Kelas (Contoh: Ibu Maria)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <div class="flex items-center gap-2">
+                        <input type="file" id="om-f" accept="image/*" onchange="handleOsisPhotoUpload(event)" class="w-full text-[11px] text-txt-secondary file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-white/10 file:text-white">
+                    </div>
+                    <button type="submit" class="sm:col-span-2 lg:col-span-3 px-4 py-2.5 rounded-xl bg-neon-cyan text-space font-bold">+ Tambah Anggota OSIS</button>
+                </form>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    ${db.osis.members.length === 0 ? '<p class="text-txt-secondary">Belum ada anggota OSIS ditambahkan.</p>' : db.osis.members.map(m => `
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/5 flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <img src="${esc(m.photo || 'https://placehold.co/100x100/11182A/24D8E8?text=OSIS')}" onerror="this.src='https://placehold.co/100x100/11182A/24D8E8?text=OSIS'" class="w-12 h-12 rounded-xl object-cover bg-white/5 border border-white/10 shrink-0">
+                                <div class="min-w-0">
+                                    <strong class="text-white text-sm block truncate">${esc(m.name)}</strong>
+                                    <span class="text-neon-cyan font-semibold block">${esc(m.position)} • Kelas ${esc(m.className)}</span>
+                                    <span class="text-txt-secondary block">NISN: ${esc(m.nisn || '-')} • Wali Kelas: ${esc(m.homeroomTeacher || '-')}</span>
+                                </div>
+                            </div>
+                            <button onclick="removeOsisItem('members','${m.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-300 font-semibold shrink-0">Hapus</button>
+                        </div>
+                    `).join('')}
+                </div>
+
+                <div class="pt-4 border-t border-white/10 space-y-3">
+                    <h3 class="font-bold text-base text-white">Program Kerja & Persetujuan Proposal</h3>
+                    <form onsubmit="addProgramOsis(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+                        <input type="text" id="op-t" required placeholder="Nama Program Kerja" class="px-3 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        <input type="text" id="op-d" required placeholder="Divisi" class="px-3 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        <input type="text" id="op-dt" required placeholder="Target Pelaksanaan" class="px-3 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                        <button type="submit" class="px-4 py-2.5 rounded-xl bg-neon-purple text-white font-bold">+ Ajukan Proker</button>
+                        <input type="text" id="op-ds" required placeholder="Deskripsi kegiatan..." class="sm:col-span-4 px-3 py-2.5 rounded-xl bg-space-secondary border border-white/10 text-white">
+                    </form>
+
+                    <div class="space-y-2 text-xs">
+                        ${db.osis.programs.map(p => `
+                            <div class="p-4 rounded-2xl bg-space-secondary flex flex-wrap justify-between items-center gap-2">
+                                <div>
+                                    <span class="px-2 py-0.5 rounded bg-neon-purple/20 text-neon-purple font-bold text-[10px] mr-2">${esc(p.status)}</span>
+                                    <strong class="text-white">${esc(p.title)}</strong>
+                                    <span class="text-txt-secondary block mt-0.5">${esc(p.division)} • Target: ${esc(p.targetDate)}</span>
+                                </div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${canApprove ? `
+                                        <button onclick="setOsisStatus('${p.id}','DISETUJUI')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-bold">Setujui</button>
+                                        <button onclick="setOsisStatus('${p.id}','DITOLAK')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 font-bold">Tolak</button>
+                                    ` : ''}
+                                    <button onclick="removeOsisItem('programs','${p.id}')" class="px-2.5 py-1 rounded-lg bg-white/10 text-txt-secondary">Hapus</button>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            </div>`;
+        }
+
+        function handleOsisPhotoUpload(e) {
+            const file = e.target.files[0];
+            if (!file) {
+                pendingOsisMemberPhoto = '';
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                pendingOsisMemberPhoto = ev.target.result;
+                toast('Foto anggota OSIS siap disimpan.', 'info');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function addMemberOsis(e) {
+            e.preventDefault();
+            db.osis.members.push({
+                id: 'om-' + Date.now(),
+                nisn: document.getElementById('om-nisn').value.trim(),
+                name: document.getElementById('om-n').value.trim(),
+                position: document.getElementById('om-p').value.trim(),
+                className: document.getElementById('om-c').value.trim(),
+                homeroomTeacher: document.getElementById('om-wk').value.trim(),
+                photo: pendingOsisMemberPhoto || ''
+            });
+            pendingOsisMemberPhoto = '';
+            await commitChanges('ADD_OSIS_MEMBER');
+            toast('Anggota OSIS ditambahkan!', 'success');
+            render();
+        }
+
+        async function addProgramOsis(e) {
+            e.preventDefault();
+            db.osis.programs.unshift({
+                id: 'op-' + Date.now(),
+                title: document.getElementById('op-t').value.trim(),
+                division: document.getElementById('op-d').value.trim(),
+                targetDate: document.getElementById('op-dt').value.trim(),
+                description: document.getElementById('op-ds').value.trim(),
+                status: 'MENUNGGU_PERSETUJUAN'
+            });
+            await commitChanges('SUBMIT_OSIS_PROGRAM');
+            toast('Program kerja OSIS diajukan!', 'success');
+            render();
+        }
+
+        async function setOsisStatus(id, status) {
+            const item = db.osis.programs.find(x => x.id === id);
+            if (item) {
+                item.status = status;
+                await commitChanges('OSIS_STATUS_' + status);
+                toast(`Status diperbarui: ${status}`, 'success');
+                render();
+            }
+        }
+
+        async function removeOsisItem(sub, id) {
+            db.osis[sub] = db.osis[sub].filter(x => x.id !== id);
+            await commitChanges('DELETE_OSIS_' + sub.toUpperCase());
+            render();
+        }
+
+        // 6. KALENDER, GALERI & PRESTASI
+        function viewMediaCms() {
+            return `
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
+                <h2 class="font-display text-xl font-bold text-white">Kalender Kegiatan, Galeri & Prestasi</h2>
+
+                <form onsubmit="createEvent(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-space-secondary p-4 rounded-2xl">
+                    <input type="text" id="e-t" required placeholder="Nama Kegiatan Kalender" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="e-d" required placeholder="Tanggal (20 Mei 2026)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="e-l" required placeholder="Lokasi" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-neon-blue text-white font-bold">+ Agenda</button>
+                    <input type="text" id="e-ds" required placeholder="Deskripsi kegiatan" class="sm:col-span-4 px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                </form>
+
+                <form onsubmit="createAchievement(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-space-secondary p-4 rounded-2xl">
+                    <input type="text" id="ac-t" required placeholder="Judul Prestasi / Lomba" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="ac-r" required placeholder="Nama Peraih (Siswa/Tim)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="ac-l" required placeholder="Tingkat (Provinsi/Nasional)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-amber-500 text-space font-bold">+ Prestasi</button>
+                </form>
+
+                <form onsubmit="createGallery(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-space-secondary p-4 rounded-2xl">
+                    <input type="text" id="g-t" required placeholder="Judul Foto Dokumentasi" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="url" id="g-u" required placeholder="URL Foto (https://...)" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-neon-cyan text-space font-bold">+ Galeri Foto</button>
+                </form>
+            </div>`;
+        }
+
+        async function createEvent(e) {
+            e.preventDefault();
+            db.events.unshift({
+                id: 'ev-' + Date.now(),
+                title: document.getElementById('e-t').value.trim(),
+                date: document.getElementById('e-d').value.trim(),
+                location: document.getElementById('e-l').value.trim(),
+                description: document.getElementById('e-ds').value.trim(),
+                category: 'KEGIATAN SEKOLAH'
+            });
+            await commitChanges('CREATE_EVENT');
+            toast('Agenda kalender ditambahkan!', 'success');
+            render();
+        }
+
+        async function createAchievement(e) {
+            e.preventDefault();
+            db.achievements.unshift({
+                id: 'ac-' + Date.now(),
+                title: document.getElementById('ac-t').value.trim(),
+                recipient: document.getElementById('ac-r').value.trim(),
+                level: document.getElementById('ac-l').value.trim(),
+                category: 'Kompetisi',
+                year: new Date().getFullYear(),
+                description: ''
+            });
+            await commitChanges('CREATE_ACHIEVEMENT');
+            toast('Prestasi ditambahkan!', 'success');
+            render();
+        }
+
+        async function createGallery(e) {
+            e.preventDefault();
+            db.gallery.unshift({
+                id: 'gal-' + Date.now(),
+                title: document.getElementById('g-t').value.trim(),
+                url: document.getElementById('g-u').value.trim(),
+                category: 'Dokumentasi',
+                year: new Date().getFullYear(),
+                caption: ''
+            });
+            await commitChanges('CREATE_GALLERY');
+            toast('Foto ditambahkan ke galeri!', 'success');
+            render();
+        }
+
+        // 7. KOTAK ASPIRASI SISWA
+        function viewFeedbackInbox() {
+            return `
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-4">
+                <h2 class="font-display text-xl font-bold text-white">Kotak Aspirasi Siswa (Privat)</h2>
+                ${db.feedbacks.length === 0 ? '<p class="text-xs text-txt-secondary">Belum ada aspirasi masuk dari siswa.</p>' : `
+                <div class="space-y-3 text-xs">
+                    ${db.feedbacks.map(f => `
+                        <div class="p-4 rounded-2xl bg-space-secondary border border-white/10 flex flex-col sm:flex-row justify-between gap-3">
+                            <div>
+                                <span class="px-2 py-0.5 rounded bg-neon-cyan/20 text-neon-cyan font-bold text-[10px]">${esc(f.category)}</span>
+                                <span class="text-txt-secondary ml-2">${esc(f.date)}</span>
+                                <h4 class="font-bold text-sm text-white mt-1">${esc(f.subject)}</h4>
+                                <p class="text-txt-secondary mt-1">${esc(f.message)}</p>
+                            </div>
+                            <button onclick="removeRecord('feedbacks','${f.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 self-start">Arsipkan / Hapus</button>
+                        </div>
+                    `).join('')}
+                </div>`}
+            </div>`;
+        }
+
+        // 8. MANAJEMEN AKUN & AUDIT LOG (SUPER ADMIN)
+        function viewUsersRbac() {
+            return `
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8 space-y-6">
+                <h2 class="font-display text-xl font-bold text-white">Manajemen Akun Multi-Role (RBAC)</h2>
+                <form onsubmit="createAccount(event)" class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs bg-space-secondary p-4 rounded-2xl">
+                    <input type="text" id="u-fn" required placeholder="Nama Lengkap" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="text" id="u-un" required placeholder="Username" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <input type="password" id="u-pw" required placeholder="Password" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                    <select id="u-rl" class="px-3 py-2.5 rounded-xl bg-space border border-white/10 text-white">
+                        <option value="SISWA">SISWA</option>
+                        <option value="GURU">GURU</option>
+                        <option value="ADMIN_OSIS">ADMIN_OSIS</option>
+                        <option value="ADMIN_SEKOLAH">ADMIN_SEKOLAH</option>
+                        <option value="SUPER_ADMIN">SUPER_ADMIN</option>
+                    </select>
+                    <button type="submit" class="px-4 py-2.5 rounded-xl bg-neon-blue text-white font-bold">+ Buat Akun</button>
+                </form>
+
+                <div class="space-y-2 text-xs">
+                    ${db.users.map(u => `
+                        <div class="p-3.5 rounded-2xl bg-space-secondary flex items-center justify-between">
+                            <span><strong class="text-white">${esc(u.fullName)}</strong> (@${esc(u.username)}) — <span class="text-neon-cyan font-bold">${esc(u.role)}</span></span>
+                            ${u.username !== 'superadmin'
+                                ? `<button onclick="askConfirm('Hapus Akun','Yakin menghapus akun ${esc(u.username)}?',()=>removeRecord('users','${u.id}'))" class="text-rose-400 font-semibold">Hapus</button>`
+                                : '<span class="text-txt-secondary">Akun Sistem</span>'}
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="bg-space-card border border-white/10 rounded-3xl p-6 sm:p-8">
+                <h3 class="font-display text-base font-bold text-white mb-4">Audit Log Keamanan Lengkap</h3>
+                <div class="max-h-64 overflow-y-auto space-y-1.5 text-xs">
+                    ${db.auditLogs.map(l => `
+                        <div class="p-2.5 rounded-xl bg-space-secondary flex justify-between gap-2">
+                            <span><strong class="text-neon-purple">${esc(l.action)}</strong> • ${esc(l.actor)}</span>
+                            <span class="text-txt-secondary">${esc(l.time)}</span>
+                        </div>
+                    `).join('')}
+                </div>
+            </div>`;
+        }
+
+        async function createAccount(e) {
+            e.preventDefault();
+            const username = document.getElementById('u-un').value.trim();
+            if (db.users.some(x => x.username === username)) {
+                toast('Username sudah digunakan!', 'error');
+                return;
+            }
+            db.users.push({
+                id: 'u-' + Date.now(),
+                fullName: document.getElementById('u-fn').value.trim(),
+                username,
+                passwordHash: document.getElementById('u-pw').value,
+                role: document.getElementById('u-rl').value,
+                detail: 'Akun Terdaftar via Admin Panel'
+            });
+            await commitChanges('CREATE_USER_' + username.toUpperCase());
+            toast('Akun baru berhasil dibuat!', 'success');
+            render();
+        }
+
+        async function removeRecord(col, id) {
+            db[col] = db[col].filter(x => x.id !== id);
+            await commitChanges('DELETE_' + col.toUpperCase());
+            toast('Data berhasil dihapus.', 'info');
+            render();
+        }
+
+        // =========================================================================
+        // RENDER ENGINE
+        // =========================================================================
+        function render() {
+            const root = document.getElementById('admin-app');
+            if (!root) return;
+            try {
+                root.innerHTML = session ? renderAdminShell() : renderLoginGate();
+            } catch (err) {
+                console.error('Render error:', err);
+                root.innerHTML = renderLoginGate();
+            }
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', async () => {
+            initStorage();
+            render();
+            if (cloudConfig.binId && cloudConfig.masterKey) {
+                await pullCloud(false);
+            }
+        });
+    </script>
+</body>
+</html>
